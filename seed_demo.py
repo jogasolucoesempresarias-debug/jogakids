@@ -8,6 +8,7 @@ from datetime import datetime, time, timedelta
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from werkzeug.security import generate_password_hash
 
 from app import config
@@ -25,7 +26,7 @@ PAIS = "André;Bruno;Carlos;Diego;Eduardo;Fábio;Gustavo;Leandro;Marcelo;Rafael;
 # Irmãos: (nome, posição do irmão mais velho na lista acima)
 IRMAOS = [("Theodora Benedito", 0), ("Benjamin Falcão", 2), ("Catarina Barreto", 43), ("Martim Brandão", 14), ("Rafaela Brandão", 14)]
 ALERTAS = {3: "Alergia a amendoim", 11: "Usa bombinha, está na mochila", 24: "Intolerância à lactose"}
-PESO_HORA = {6: 3, 7: 5, 8: 4, 9: 3, 10: 1, 14: 1, 15: 2, 16: 3, 17: 6, 18: 10, 19: 8, 20: 2}
+PESO_HORA = {8: 5, 9: 4, 10: 3, 11: 1, 14: 1, 15: 2, 16: 3, 17: 6, 18: 10, 19: 8, 20: 2}
 
 
 def cpf_demo(n):
@@ -127,7 +128,9 @@ def main():
             q("INSERT INTO vinculo VALUES (%s,%s,%s,%s,0)", (aid, cid, atual[0], atual[3]))
             q("INSERT INTO aceite (academia_id, crianca_id, nome, telefone, parentesco, texto, origem) "
               "VALUES (%s,%s,%s,%s,%s,%s,'qr')", (aid, cid, atual[1], atual[2], atual[3], termo))
-        q("UPDATE academia SET versao_base = versao_base + 1 WHERE id = %s", (aid,))
+        semana, sabado = [["08:00", "22:00"]], [["08:00", "12:00"]]
+        q("UPDATE academia SET versao_base = versao_base + 1, horarios = %s WHERE id = %s",
+          (Jsonb([semana] * 5 + [sabado, []]), aid))
     print(f"[OK] Demonstração pronta: {len(CRIANCAS) + len(IRMAOS)} crianças, {total} visitas.\n"
           f"     Gestor: demo.gestor   Equipe: demo.equipe   Senha: {senha}")
 

@@ -1,11 +1,12 @@
 """Equipe e ajustes da academia (gestor) e as academias contratantes (plataforma)."""
 from flask import Blueprint, g, jsonify
 from psycopg import errors
+from psycopg.types.json import Jsonb
 from werkzeug.security import generate_password_hash
 
 from app import db
 from app.auth import corpo, exige, normalizar_login, registrar
-from app.util import Erro, codigo_qr, inteiro, modo_academia, senha_provisoria, texto
+from app.util import Erro, codigo_qr, horarios, inteiro, modo_academia, senha_provisoria, texto
 
 bp = Blueprint("gestao", __name__)
 
@@ -30,9 +31,10 @@ def _papel(v):
 
 
 def _limites(d):
-    """Idade mínima e tempo máximo. Servem para alertar a equipe; nunca impedem a entrada."""
+    """Tempo máximo, idade mínima e horário. Os dois primeiros alertam a equipe, nunca impedem a entrada; os três vão ao termo."""
+    h = horarios(d.get("horarios"))
     return (inteiro(d.get("limite_min"), "Tempo máximo (minutos)", False, 10, 720),
-            inteiro(d.get("idade_min_meses"), "Idade mínima", False, 1, 180))
+            inteiro(d.get("idade_min_meses"), "Idade mínima", False, 1, 180), h and Jsonb(h))
 
 
 # ── Equipe ──
@@ -103,7 +105,7 @@ def redefinir_senha(uid):
 def ajustar_academia():
     d = corpo()
     with db.conexao() as conn:
-        conn.execute("UPDATE academia SET nome = %s, limite_min = %s, idade_min_meses = %s, capacidade = %s WHERE id = %s",
+        conn.execute("UPDATE academia SET nome = %s, limite_min = %s, idade_min_meses = %s, horarios = %s, capacidade = %s WHERE id = %s",
                      (texto(d.get("nome"), "o nome da academia"), *_limites(d),
                       inteiro(d.get("capacidade"), "Capacidade", False, 1, 500), g.usuario["academia_id"]))
         registrar(conn, "academia_ajustada")
@@ -138,8 +140,8 @@ def nova_academia():
     d = corpo()
     login = normalizar_login(d.get("login"))
     with db.conexao() as conn:
-        aid = db.um(conn, "INSERT INTO academia (nome, codigo, modo, limite_min, idade_min_meses) "
-                          "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+        aid = db.um(conn, "INSERT INTO academia (nome, codigo, modo, limite_min, idade_min_meses, horarios) "
+                          "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
                     (texto(d.get("nome"), "o nome da academia"), codigo_qr(), modo_academia(d.get("modo") or "simples"), *_limites(d)))["id"]
         _, senha = criar_usuario(conn, aid, texto(d.get("gestor"), "o nome do gestor"), login, "gestor")
         registrar(conn, "academia_criada", aid)

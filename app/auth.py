@@ -34,7 +34,7 @@ def carregar_usuario():
     with db.conexao() as conn:
         u = db.um(conn, """
             SELECT u.id, u.nome, u.login, u.papel, u.academia_id, u.trocar_senha, u.versao, u.ativo,
-                   a.nome AS academia, a.ativa AS academia_ativa, a.limite_min, a.idade_min_meses, a.capacidade, a.demo,
+                   a.nome AS academia, a.ativa AS academia_ativa, a.limite_min, a.idade_min_meses, a.horarios, a.capacidade, a.demo,
                    a.termo_ativo, a.modo
               FROM usuario u LEFT JOIN academia a ON a.id = u.academia_id
              WHERE u.id = %s""", (uid,))
@@ -161,7 +161,7 @@ def eu():
     return jsonify(ok=True, id=u["id"], nome=u["nome"], login=u["login"], papel=u["papel"],
                    trocar_senha=u["trocar_senha"], academia=u["academia"], academia_id=u["academia_id"],
                    termo_ativo=bool(u["termo_ativo"]), modo=u["modo"], demo=bool(u["demo"]),
-                   limite_min=u["limite_min"], idade_min_meses=u["idade_min_meses"], capacidade=u["capacidade"])
+                   limite_min=u["limite_min"], idade_min_meses=u["idade_min_meses"], horarios=u["horarios"], capacidade=u["capacidade"])
 
 
 @bp.post("/api/senha")

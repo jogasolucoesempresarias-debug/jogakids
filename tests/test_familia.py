@@ -122,5 +122,6 @@ def test_completo_marca_mas_nao_trava(gestor, monitor, nova):
 def test_modo_na_criacao_da_academia(entrar):
     d = entrar("dono")
     d.post("/api/plataforma/academias", json={"nome": "Nova Fit", "gestor": "Paulo Dias", "login": "paulo.fit", "modo": "completo",
-                                                   "idade_min_meses": 24, "limite_min": 90})
+                                                   "idade_min_meses": 24, "limite_min": 90,
+                                                   "horarios": [[["07:00", "21:00"]]] * 5 + [[], []]})
     assert {a["nome"]: a["modo"] for a in d.get("/api/plataforma/academias").json["academias"]}["Nova Fit"] == "completo"

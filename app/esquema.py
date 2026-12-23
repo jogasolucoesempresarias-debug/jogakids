@@ -1,4 +1,6 @@
-"""Estrutura do banco. Pode rodar quantas vezes quiser (init_db.py).
+"""Estrutura do banco. O app aplica ao subir (server.py) e o init_db.py também; repetir não muda nada.
+
+Coluna nova em tabela que já existe: ALTER TABLE ... ADD COLUMN IF NOT EXISTS, logo depois da tabela.
 
 Uma instalação atende várias academias. Toda tabela tem `academia_id`, e a ligação entre criança,
 responsável e visita usa chave COMPOSTA (academia_id, id): mesmo com um erro no código, o banco
@@ -24,6 +26,8 @@ CREATE TABLE IF NOT EXISTS academia (
     versao_base  INTEGER NOT NULL DEFAULT 1,
     criado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Segunda a domingo, cada dia com até dois turnos: [[["07:00","11:00"],["17:00","21:00"]], ..., []]. Vazio = não informado.
+ALTER TABLE academia ADD COLUMN IF NOT EXISTS horarios JSONB;
 
 CREATE TABLE IF NOT EXISTS usuario (
     id             SERIAL PRIMARY KEY,
@@ -169,3 +173,9 @@ CREATE TABLE IF NOT EXISTS registro (
 );
 CREATE INDEX IF NOT EXISTS ix_registro ON registro (academia_id, em DESC);
 """
+
+
+def aplicar(conn):
+    """Não espera mais de 10 s por uma tabela ocupada: melhor falhar e tentar de novo do que travar todo mundo."""
+    conn.execute("SET LOCAL lock_timeout = '10s'")
+    conn.execute(DDL)

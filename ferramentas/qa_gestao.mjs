@@ -13,6 +13,11 @@ export default async function run(page) {
   await entrar(process.env.QA_DONO, process.env.QA_DONO_SENHA); await page.waitForSelector('[data-nova], [name=nova]');
   if (await page.locator('[name=nova]').count()) await primeira(process.env.QA_DONO_SENHA + '-nova', '[data-nova]');
   await page.click('[data-nova]'); await page.fill('dialog [name=nome]', 'Academia ' + u); await page.fill('[name=gestor]', 'Gestor QA'); await page.fill('dialog [name=login]', u);
+  // horário: já vem de segunda a sexta, 8h às 22h, um turno; o segundo é opcional e dá para repetir nos outros dias
+  const ler = () => page.$$eval('dialog [data-h]', l => l.map(x => x.value).join(' ')); res.padrao = await ler(); await page.locator('dialog .horarios').scrollIntoViewIfNeeded(); await foto('18_horario_padrao');
+  await page.fill('[data-h="0,0,0"]', '07:00'); await page.fill('[data-h="0,0,1"]', '11:00'); await page.click('[data-turno="0"]'); await page.fill('[data-h="0,1,0"]', '17:00'); await page.fill('[data-h="0,1,1"]', '21:00');
+  await page.click('dialog [data-repetir]'); await page.click('dialog [data-dia="5"]'); res.sabado = await page.$$eval('[data-h^="5,"]', l => l.map(x => x.value)); await page.fill('[data-h="5,0,1"]', '12:00');
+  res.sexta = await page.$$eval('[data-h^="4,"]', l => l.map(x => x.value)); await page.locator('dialog .horarios').scrollIntoViewIfNeeded(); await foto('19_horarios');
   await page.click('dialog .principal'); const senha = await page.innerText('.senha'); await foto('20_academia_criada');
   await page.click('dialog .principal'); await page.waitForSelector('dialog', {state: 'detached'}); await foto('21_academias'); await sair();
   await entrar(u, senha); await page.waitForSelector('[name=nova]'); await foto('22_primeiro_acesso'); await primeira('gestor-qa-2026'); await foto('23_vazia');

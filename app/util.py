@@ -108,6 +108,41 @@ def sem_acento(s) -> str:
     return "".join(c for c in s if unicodedata.category(c) != "Mn").lower()
 
 
+DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
+def horarios(v):
+    """Sete dias, de segunda a domingo, cada um com até dois turnos [abre, fecha]. Nenhum dia aberto = não informado."""
+    if not v:
+        return None
+    if not isinstance(v, list) or len(v) != 7 or not all(isinstance(d, list) and len(d) <= 2 for d in v):
+        raise Erro("Horário de funcionamento inválido.")
+    for nome, turnos in zip(DIAS, v):
+        fim = ""
+        for t in turnos:
+            if not isinstance(t, list) or len(t) != 2 or not all(isinstance(h, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", h) for h in t):
+                raise Erro(f"Horário de {nome}: informe a hora de abrir e a de fechar.")
+            if t[0] >= t[1]:
+                raise Erro(f"Horário de {nome}: a hora de fechar precisa ser depois da de abrir.")
+            if t[0] <= fim:
+                raise Erro(f"Horário de {nome}: o segundo turno precisa começar depois do primeiro.")
+            fim = t[1]
+    return v if any(v) else None
+
+
+def frase_horarios(v) -> str:
+    """'segunda a sexta, das 7h às 11h e das 17h às 21h; sábado, das 8h às 12h': dias seguidos e iguais vão juntos."""
+    grupos = []
+    for i, turnos in enumerate(v or []):
+        if turnos and grupos and grupos[-1][1] == i - 1 and grupos[-1][2] == turnos:
+            grupos[-1][1] = i
+        elif turnos:
+            grupos.append([i, i, turnos])
+    h = lambda x: f"{int(x[:2])}h{x[3:] if x[3:] != '00' else ''}"
+    dias = lambda a, b: DIAS[a] if a == b else f"{DIAS[a]} {'e' if b == a + 1 else 'a'} {DIAS[b]}"
+    return "; ".join(f"{dias(a, b)}, " + " e ".join(f"das {h(x)} às {h(y)}" for x, y in t) for a, b, t in grupos)
+
+
 def modo_academia(v) -> str:
     if v not in ("simples", "hibrido", "completo"):
         raise Erro("Escolha como a academia vai fazer os cadastros.")

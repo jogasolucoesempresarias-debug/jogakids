@@ -21,7 +21,7 @@ from psycopg.types.json import Jsonb
 
 from app import cadastro, config, db
 from app.auth import EQUIPE, corpo, exige, registrar
-from app.util import Erro, codigo_qr, cpf, cpf_oculto, data, mesmo_nome, modo_academia, telefone, texto
+from app.util import Erro, codigo_qr, cpf, cpf_oculto, data, frase_horarios, mesmo_nome, modo_academia, telefone, texto
 
 bp = Blueprint("termo", __name__)
 LINK_DIAS = 7
@@ -51,18 +51,19 @@ TEXTO_PADRAO = """TERMO DE USO DA ÁREA KIDS
 """
 
 
-def _regras(idade, limite):
-    """A frase com os limites que a academia escolheu. Sem limite nenhum, a frase some do termo."""
+def _regras(idade, limite, horarios):
+    """As frases com o que a academia escolheu: idade, tempo e horário. O que ela não informou some do termo."""
     anos, meses = divmod(idade or 0, 12)
     horas, minutos = divmod(limite or 0, 60)
     junta = lambda *p: " e ".join(f"{n} {um if n == 1 else varios}" for n, um, varios in p if n)
     partes = ([f"a partir de {junta((anos, 'ano', 'anos'), (meses, 'mês', 'meses'))}"] if idade else []) + \
              ([f"por até {junta((horas, 'hora', 'horas'), (minutos, 'minuto', 'minutos'))} de cada vez"] if limite else [])
-    return f"Recebe crianças {', '.join(partes)}. " if partes else ""
+    return (f"Recebe crianças {', '.join(partes)}. " if partes else "") + \
+           (f"Horário de funcionamento: {frase_horarios(horarios)}. " if horarios else "")
 
 
-def montar(texto_academia, nome, idade=None, limite=None):
-    t = re.sub(r"\{regras\} ?", lambda _: _regras(idade, limite), texto_academia or TEXTO_PADRAO)
+def montar(texto_academia, nome, idade=None, limite=None, horarios=None):
+    t = re.sub(r"\{regras\} ?", lambda _: _regras(idade, limite, horarios), texto_academia or TEXTO_PADRAO)
     return t.replace("{academia}", nome).strip()
 
 
@@ -172,10 +173,10 @@ def _freio():
 
 
 def _academia(conn, codigo):
-    a = db.um(conn, "SELECT id, nome, termo_texto, idade_min_meses, limite_min FROM academia WHERE codigo = %s AND ativa AND termo_ativo", (codigo,))
+    a = db.um(conn, "SELECT id, nome, termo_texto, idade_min_meses, limite_min, horarios FROM academia WHERE codigo = %s AND ativa AND termo_ativo", (codigo,))
     if not a:
         raise Erro("O cadastro pelo celular não está disponível. Fale com a equipe da área kids.", 404)
-    return a, montar(a["termo_texto"], a["nome"], a["idade_min_meses"], a["limite_min"])
+    return a, montar(a["termo_texto"], a["nome"], a["idade_min_meses"], a["limite_min"], a["horarios"])
 
 
 def _conferir_aceite(d, texto_termo):
@@ -202,6 +203,15 @@ def _quem_e(conn, ac, r):
     if x:
         _guardar_cpf(conn, ac, x["id"], r["cpf"])
     return x and x["id"]
+
+
+def _outro(conn, ac, o):
+    """Quem mais busca e já tem cadastro com este CPF: usa o cadastro que existe, sem mudar nada nele.
+    CPF de alguém com outro nome é engano: a pessoa entra sem CPF, e a página não conta de quem ele é."""
+    x = o["cpf"] and db.um(conn, "SELECT id, nome, telefone FROM responsavel WHERE academia_id = %s AND cpf = %s", (ac, o["cpf"]))
+    if not x:
+        return o
+    return {**o, **x} if mesmo_nome(x["nome"].split()[0], o["nome"].split()[0]) else {**o, "cpf": None}
 
 
 def _crianca_que_ja_existe(conn, ac, nome, nasc, rid):
@@ -249,8 +259,12 @@ def cadastrar(codigo):
          "cpf": cpf(r.get("cpf"), obrigatorio=True),
          "parentesco": texto(r.get("parentesco"), "o que você é da criança", 30)}
     # Só estes campos: um "id" mandado de fora nunca pode apontar para o cadastro de outra pessoa.
-    outros = [{"id": None, "nome": o.get("nome"), "telefone": o.get("telefone"), "parentesco": o.get("parentesco")}
-              for o in outros]
+    # CPF em branco é aceito: nem todo mundo sabe o da avó de cabeça, e a equipe completa depois.
+    outros = [{"id": None, "nome": texto(o.get("nome"), "o nome de quem mais traz ou busca"), "telefone": telefone(o.get("telefone")),
+               "cpf": cpf(o.get("cpf") or None), "parentesco": o.get("parentesco")} for o in outros]
+    numeros = [x["cpf"] for x in (r, *outros) if x["cpf"]]
+    if len(numeros) != len(set(numeros)):
+        raise Erro("O mesmo CPF foi informado para duas pessoas. Confira os números.")
     criancas = [{"nome": texto(c.get("nome"), "o nome da criança"), "alerta": c.get("alerta"),
                  "nascimento": data(c.get("nascimento"), "o nascimento da criança", True)} for c in criancas]
     _freio()
@@ -265,6 +279,7 @@ def cadastrar(codigo):
                            "ON CONFLICT DO NOTHING RETURNING id", (oid, ac, Jsonb({}))):
             return jsonify(ok=True)         # tocou duas vezes em enviar
         eu = _quem_e(conn, ac, r)
+        outros = [_outro(conn, ac, o) for o in outros]
         for c in criancas:
             cid = _crianca_que_ja_existe(conn, ac, c["nome"], c["nascimento"], eu)
             if cid:
@@ -292,7 +307,7 @@ def _abrir_link(conn, token):
         ac, cid, rid = _assinador().loads(token, max_age=LINK_DIAS * 86400)
     except (BadSignature, ValueError, TypeError):
         raise Erro("Este link venceu. Peça outro para a equipe da área kids.", 404) from None
-    l = db.um(conn, """SELECT a.nome AS academia, a.termo_texto, a.idade_min_meses, a.limite_min, c.nome AS crianca, r.id AS rid, r.nome, r.telefone, r.cpf, v.parentesco,
+    l = db.um(conn, """SELECT a.nome AS academia, a.termo_texto, a.idade_min_meses, a.limite_min, a.horarios, c.nome AS crianca, r.id AS rid, r.nome, r.telefone, r.cpf, v.parentesco,
                  EXISTS (SELECT 1 FROM aceite t WHERE t.crianca_id = c.id) AS aceito
               FROM vinculo v JOIN crianca c ON c.id = v.crianca_id JOIN responsavel r ON r.id = v.responsavel_id
               JOIN academia a ON a.id = v.academia_id
@@ -300,7 +315,7 @@ def _abrir_link(conn, token):
               (ac, cid, rid))
     if not l:
         raise Erro("Este link não vale mais. Fale com a equipe da área kids.", 404)
-    return ac, cid, l, montar(l["termo_texto"], l["academia"], l["idade_min_meses"], l["limite_min"])
+    return ac, cid, l, montar(l["termo_texto"], l["academia"], l["idade_min_meses"], l["limite_min"], l["horarios"])
 
 
 @bp.get("/api/publico/t/<token>")

@@ -1,11 +1,13 @@
 """Sobe o JOGA Kids.  python -X utf8 server.py  ->  http://localhost:5095"""
 import os
 
-from app import config, criar_app
+from app import config, criar_app, db, esquema
 
 app = criar_app()
 
 if __name__ == "__main__":
+    with db.conexao() as conn:      # versão nova pode trazer coluna nova; sem banco, sai com erro e o Swarm tenta de novo
+        esquema.aplicar(conn)
     porta = int(os.getenv("PORT", "5095"))
     if config.EM_PRODUCAO:
         from waitress import serve

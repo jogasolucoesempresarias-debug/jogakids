@@ -10,7 +10,7 @@ from werkzeug.security import generate_password_hash
 
 from app import config
 from app.auth import normalizar_login
-from app.esquema import DDL
+from app.esquema import aplicar
 from app.util import Erro, senha_provisoria
 
 
@@ -29,8 +29,7 @@ def criar_banco():
 def main():
     criar_banco()
     with psycopg.connect(**config.conexao(), row_factory=dict_row) as conn:
-        conn.execute("SET lock_timeout = '10s'")
-        conn.execute(DDL)
+        aplicar(conn)
         print("[OK] Tabelas prontas.")
         if conn.execute("SELECT 1 FROM usuario WHERE papel = 'plataforma'").fetchone():
             return

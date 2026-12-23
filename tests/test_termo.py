@@ -4,6 +4,7 @@ import uuid
 import pytest
 
 from app import db, termo
+from app.esquema import aplicar
 from conftest import op
 
 URL = "/api/publico/q/cod-Alfa"
@@ -140,3 +141,45 @@ def test_idade_e_tempo_entram_no_termo(pai, gestor):
     t = pai.c.get(URL).json["texto"]
     assert "na academia. Vou respeitar" in t and "{" not in t
     assert ajusta(idade_min_meses="999") == 400
+
+
+def test_horario_entra_no_termo(pai, gestor):
+    ajusta = lambda h: gestor.put("/api/academia", json={"nome": "Alfa", "idade_min_meses": 24, "horarios": h})
+    dois = [["07:00", "11:00"], ["17:30", "21:00"]]
+    assert ajusta([dois] * 5 + [[["08:00", "12:00"]], []]).status_code == 200
+    assert "a partir de 2 anos. Horário de funcionamento: segunda a sexta, das 7h às 11h e das 17h30 às 21h; " \
+           "sábado, das 8h às 12h. Vou respeitar" in pai.c.get(URL).json["texto"]
+    assert gestor.get("/api/eu").json["horarios"][0] == dois
+    assert ajusta([dois, dois, [], dois, [], [], []]).status_code == 200
+    assert "segunda e terça, das 7h às 11h e das 17h30 às 21h; quinta, das" in pai.c.get(URL).json["texto"]
+    for turnos in ([["", ""]], [["11:00", "07:00"]], [["07:00", "12:00"], ["11:00", "13:00"]], [["7h", "8h"]], [["24:00", "25:00"]], ["x"], "x", dois + dois):
+        r = ajusta([[], turnos, [], [], [], [], []])
+        assert r.status_code == 400, turnos
+    assert "terça" in ajusta([[], [["", ""]], [], [], [], [], []]).json["erro"]
+    assert ajusta([[]] * 7).status_code == 200 and gestor.get("/api/eu").json["horarios"] is None
+    assert "Horário de funcionamento" not in pai.c.get(URL).json["texto"]
+
+
+def test_banco_ja_no_ar_ganha_a_coluna(gestor):
+    with db.conexao() as c:
+        c.execute("ALTER TABLE academia DROP COLUMN horarios")
+        aplicar(c)
+        aplicar(c)
+        assert db.um(c, "SELECT nome, horarios FROM academia WHERE nome = 'Alfa'") == {"nome": "Alfa", "horarios": None}
+
+
+def test_cpf_de_quem_mais_busca(pai, gestor):
+    neide = lambda **k: [{"nome": "Neide Prado", "telefone": "28977770000", "parentesco": "Avó", **k}]
+    ficha = lambda nome: {r["nome"]: r for r in base(gestor)[nome]["responsaveis"]}
+    assert pai(outros=neide(cpf="111.111.111-11")).status_code == 400
+    assert pai(outros=neide(cpf=SARA)).status_code == 400                 # o mesmo de quem preencheu
+    assert pai(outros=neide(cpf="")).status_code == 201 and ficha("Lia Prado")["Neide Prado"]["cpf"] is None
+    assert pai([{"nome": "Bia Prado"}], outros=neide(cpf=RUI)).status_code == 201
+    n = ficha("Bia Prado")["Neide Prado"]
+    assert n["cpf"] == "***.444.777-**"
+    # De novo, com outro telefone: é a mesma pessoa, e o cadastro dela não muda.
+    assert pai([{"nome": "Teo Prado"}], outros=neide(cpf=RUI, telefone="28911110000")).status_code == 201
+    assert ficha("Teo Prado")["Neide Prado"]["id"] == n["id"] and ficha("Teo Prado")["Neide Prado"]["telefone"] == n["telefone"]
+    # CPF de outra pessoa: entra sem ele, e a resposta não conta de quem é.
+    r = pai([{"nome": "Gil Prado"}], outros=[{"nome": "Carla Souza", "telefone": "28966660000", "cpf": RUI}])
+    assert r.status_code == 201 and "Neide" not in r.text and ficha("Gil Prado")["Carla Souza"]["cpf"] is None

@@ -32,6 +32,7 @@ No Completo, o que faltar fica marcado como "incompleto", mas **nunca impede a e
 - "Outra pessoa trouxe": a equipe inclui a pessoa na hora da entrada, sem esperar aceite de ninguém.
 - Idade mínima e tempo máximo (em Mais, ou ao criar a academia) **avisam** a equipe e entram no termo; não bloqueiam.
   Quem passa do tempo gera aviso com som e um número no menu, em qualquer tela.
+- Horário de funcionamento por dia, com até dois turnos, nas mesmas telas; entra no termo. Não bloqueia nem avisa na entrada.
 - Irmãos entram e saem juntos, mas cada um tem a sua visita e o seu tempo.
 - "Quem não pode buscar" aparece em vermelho na saída da criança e dos irmãos. É aviso: não bloqueia.
 - CPF não se repete na academia. Só o gestor vê inteiro; o aparelho guarda só o miolo (`***.456.789-**`).
@@ -63,6 +64,8 @@ QR code" e a equipe confere os dados na primeira entrada. Desligado, nada disso 
 
 - Sem termo aceito o app avisa e oferece o link por WhatsApp, mas **não bloqueia** a entrada.
 - A página pública não mostra nem altera cadastro existente: em criança repetida, só acrescenta a pessoa e o aceite.
+- CPF: obrigatório para quem preenche; para quem mais busca, pode ficar em branco.
+- No texto do termo, `{academia}` vira o nome e `{regras}` vira idade mínima, tempo máximo e horário.
 - O aceite guarda o texto lido, nome, telefone, data, IP e aparelho; há comprovante para imprimir.
 - O texto padrão (`TEXTO_PADRAO`, em `app/termo.py`) é um modelo: **o advogado da academia precisa revisar**.
 - O QR aponta para o endereço em que o app está aberto; gerado em `localhost`, não abre em outro celular.
@@ -92,7 +95,7 @@ Endereço: https://jogakids.jogasolucoes.com.br. Push na `main` roda os testes e
 3. No contêiner: `python -X utf8 init_db.py` (cria as tabelas e mostra a senha provisória do administrador uma vez).
 4. Demonstração, se quiser: `python -X utf8 seed_demo.py`. Rodar de novo no dia da apresentação renova os horários.
 
-O `init_db.py` cria o que falta, mas **não acrescenta coluna em tabela que já existe**: depois da primeira subida, toda
-mudança de estrutura precisa de um `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` no `app/esquema.py`.
+O app aplica o `app/esquema.py` ao subir: versão nova atualiza o banco sozinha. Coluna nova em tabela que já existe
+precisa de um `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` lá.
 
 **Academia nova:** entrar com o seu acesso, Academias, Nova academia. Sai com usuário e senha do gestor.
