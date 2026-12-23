@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# Planilha exportada tem nome de criança e telefone: nunca no repositório
+*.xlsx
+*.csv

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>{{ app_nome }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#13171E">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ app_nome }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/joga-mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icone-apple.png">
+<link rel="stylesheet" href="/static/app.css?v={{ v }}">
+</head>
+<body data-nome="{{ app_nome }}">
+<nav id="nav" aria-label="Principal"></nav>
+<div id="corpo">
+  <div id="situacao" role="status" hidden></div>
+  <main id="tela" tabindex="-1"></main>
+</div>
+<div id="avisos" popover="manual" role="status" aria-live="polite"></div>
+<div id="dica" role="tooltip" hidden></div>
+<script src="/static/base.js?v={{ v }}"></script>
+<script src="/static/offline.js?v={{ v }}"></script>
+<script src="/static/relatorios.js?v={{ v }}"></script>
+<script src="/static/app.js?v={{ v }}"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cartaz da área kids · {{ academia }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/static/joga-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  @page { size: A4; margin: 0; }
+  body { background: #fff; }
+  .barra-topo { padding: 14px; text-align: center; background: var(--areia); }
+  .folha { width: 210mm; max-width: 100%; min-height: 290mm; margin: 0 auto; padding: 20mm 18mm; display: flex; flex-direction: column; align-items: center; text-align: center; background: #13171E; color: #F5F2EC; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .folha h1 { font-size: 46pt; line-height: 1; } .folha h2 { color: #F4A52A; font-size: 20pt; margin-bottom: 8mm; }
+  .folha .qr-g { width: 110mm; max-width: 80%; background: #fff; border-radius: 8mm; padding: 5mm; margin: 11mm 0; } .folha .qr-g img { width: 100%; display: block; }
+  .folha ol { text-align: left; font-size: 17pt; line-height: 1.5; padding-left: 1.3em; } .folha footer { margin-top: auto; padding-top: 8mm; display: flex; gap: 3mm; align-items: center; font-size: 11pt; color: #C3C6CC; } .folha footer img { width: 9mm; }
+  @media print { .barra-topo { display: none; } }
+</style>
+</head>
+<body>
+<div class="barra-topo"><button class="btn principal" id="imprimir">Imprimir ou salvar em PDF</button></div>
+<div class="folha">
+  <h2>{{ academia }}</h2>
+  <h1>Vai deixar a criança na área kids?</h1>
+  <div class="qr-g"><img src="/api/qr.svg" alt="QR code do cadastro"></div>
+  <ol><li>Aponte a câmera do celular para o código</li><li>Preencha o cadastro e aceite o termo</li><li>Fale com a equipe: a entrada é no balcão</li></ol>
+  <footer><img src="/static/joga-mark.svg" alt=""> {{ app_nome }}</footer>
+</div>
+<script src="/static/imprimir.js"></script>
+</body>
+</html>

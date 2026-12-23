@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Termo de {{ c.nome }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/static/joga-mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  @page { size: A4; margin: 18mm; } body { background: #fff; }
+  .doc { max-width: 760px; margin: 0 auto; padding: 28px 20px; } .doc .corpo { white-space: pre-line; margin: 18px 0; }
+  .doc dl { border: 1px solid var(--linha); border-radius: 12px; padding: 16px; overflow-wrap: anywhere; break-inside: avoid; } @media print { .btn { display: none; } .doc { padding: 0; } }
+</style>
+</head>
+<body>
+<main class="doc">
+  <button class="btn principal" id="imprimir">Imprimir ou salvar em PDF</button>
+  <h1 style="margin-top:20px">{{ academia }}</h1>
+  <div class="corpo">{{ t.texto }}</div>
+  <h2 style="margin-bottom:10px">Aceite eletrônico</h2>
+  <dl class="ficha">
+    <dt>Criança</dt><dd>{{ c.nome }}</dd>
+    <dt>Aceito por</dt><dd>{{ t.nome }}{% if t.parentesco %} ({{ t.parentesco }}){% endif %}</dd>
+    {% if cpf %}<dt>CPF</dt><dd>{{ cpf }}</dd>{% endif %}
+    <dt>Telefone</dt><dd>({{ t.telefone[:2] }}) {{ t.telefone[2:-4] }}-{{ t.telefone[-4:] }}</dd>
+    <dt>Data e hora</dt><dd>{{ t.em.strftime('%d/%m/%Y às %H:%M:%S') }} (horário de Brasília)</dd>
+    <dt>Como</dt><dd>{{ 'Pelo QR code da área kids' if t.origem == 'qr' else 'Pelo link gerado pela equipe para este responsável' }}</dd>
+    <dt>Endereço IP</dt><dd>{{ t.ip or '–' }}</dd>
+    <dt>Aparelho</dt><dd>{{ t.navegador or '–' }}</dd>
+    <dt>Código do texto</dt><dd>{{ marca }}</dd>
+  </dl>
+</main>
+<script src="/static/imprimir.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+# JOGA Kids: stack de produção (Docker Swarm, colar no Portainer).
+# Variáveis da stack: SECRET_KEY e DB_PASSWORD (obrigatórias), ADMIN_LOGIN (o seu usuário, usado pelo init_db.py).
+version: '3.8'
+
+services:
+  jogakids-app:
+    image: ghcr.io/jogasolucoesempresarias-debug/jogakids:latest
+    networks:
+      - proxy
+    environment:
+      TZ: America/Sao_Paulo
+      FLASK_ENV: production
+      SECRET_KEY: ${SECRET_KEY}
+      DB_HOST: postgres_postgres
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-joga_kids}
+      DB_USER: ${DB_USER:-joga_kids}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_LOGIN: ${ADMIN_LOGIN:-}
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      labels:
+        - "traefik.enable=true"
+        - "traefik.docker.network=proxy"
+        - "traefik.http.routers.jogakids.rule=Host(`jogakids.jogasolucoes.com.br`)"
+        - "traefik.http.routers.jogakids.entrypoints=websecure"
+        - "traefik.http.routers.jogakids.tls.certresolver=le"
+        - "traefik.http.routers.jogakids.middlewares=jogakids-comprime"
+        - "traefik.http.middlewares.jogakids-comprime.compress=true"
+        - "traefik.http.services.jogakids.loadbalancer.server.port=5000"
+
+networks:
+  proxy:
+    external: true
